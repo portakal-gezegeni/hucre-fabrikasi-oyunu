@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hücre Fabrikası - Biyoloji Görevi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Outfit:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: #050510;
+            color: white;
+            margin: 0;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: radial-gradient(circle at center, #1a1a3a 0%, #050510 100%);
+            overflow: hidden;
+        }
+
+        .cytoplasm-particle {
+            position: absolute;
+            background: rgba(100, 200, 255, 0.1);
+            border-radius: 50%;
+            filter: blur(10px);
+            pointer-events: none;
+            animation: float-around 25s infinite alternate ease-in-out;
+        }
+
+        @keyframes float-around {
+            from { transform: translate(0, 0) scale(1); }
+            to { transform: translate(80px, 80px) scale(1.4); }
+        }
+
+        .organelle {
+            position: absolute;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.07);
+            backdrop-filter: blur(10px);
+            color: #fff;
+            border-radius: 20px;
+            font-weight: 700;
+            cursor: pointer;
+            user-select: none;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            border: 2px solid rgba(255,255,255,0.3);
+            white-space: nowrap;
+            font-family: 'Orbitron', sans-serif;
+            z-index: 10;
+        }
+
+        #mission-panel {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 95%;
+            max-width: 800px;
+            background: rgba(15, 23, 42, 0.95);
+            border: 2px solid #3b82f6;
+            padding: 15px;
+            border-radius: 20px;
+            text-align: center;
+            z-index: 100;
+        }
+
+        .mission-text {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1rem;
+            color: #60a5fa;
+            font-weight: 700;
+            margin-top: 5px;
+        }
+
+        #stats {
+            position: absolute;
+            top: 140px;
+            left: 20px;
+            z-index: 50;
+        }
+
+        .stat-box {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 8px 16px;
+            border-radius: 12px;
+            margin-bottom: 6px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            font-family: 'Orbitron', sans-serif;
+            border: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #start-screen, #success-screen, #game-over-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.98);
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .btn-main {
+            background: #2563eb;
+            color: white;
+            padding: 15px 45px;
+            border-radius: 999px;
+            font-weight: bold;
+            font-size: 1.3rem;
+            cursor: pointer;
+            font-family: 'Orbitron', sans-serif;
+            border: none;
+            box-shadow: 0 0 20px rgba(37, 99, 235, 0.4);
+            transition: all 0.3s;
+        }
+
+        .heart {
+            color: #ef4444;
+            filter: drop-shadow(0 0 5px rgba(239, 68, 68, 0.8));
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="start-screen">
+        <h1 class="text-5xl md:text-6xl font-bold text-blue-500 mb-6 font-['Orbitron'] tracking-tighter">HÜCRE FABRİKASI</h1>
+        <p class="text-xl text-white mb-10 font-bold uppercase tracking-widest">12 Kritik Görev! Hücreyi kurtarabilecek misin?</p>
+        <button onclick="startGame()" class="btn-main">SİSTEMLERİ BAŞLAT</button>
+    </div>
+
+    <div id="mission-panel" style="display:none">
+        <div class="text-xs uppercase tracking-[0.2em] text-blue-400 font-bold" id="mission-count">GÖREV: 1 / 12</div>
+        <div id="current-mission" class="mission-text italic">Analiz ediliyor...</div>
+    </div>
+
+    <div id="stats" style="display:none">
+        <div class="stat-box">⭐ PUAN: <span id="score" class="text-blue-400">0</span></div>
+        <div class="stat-box">❤️ CAN: <span id="lives-display"></span></div>
+    </div>
+
+    <div id="game-over-screen" style="display:none">
+        <h2 class="text-6xl font-bold text-red-600 mb-4 font-['Orbitron']">HÜCRE ÇÖKTÜ</h2>
+        <p id="fail-reason" class="text-xl mb-8 text-gray-400 italic">Hücre fonksiyonlarını yitirdi ve yapısal bütünlük bozuldu.</p>
+        <button onclick="location.reload()" class="btn-main !bg-red-700">YENİDEN DENE</button>
+    </div>
+
+    <div id="success-screen" style="display:none">
+        <h1 class="text-5xl font-bold text-green-400 mb-2 font-['Orbitron']">TEBRİKLER!</h1>
+        <p class="text-xl text-white mb-6">Tüm yapılar başarıyla yerleştirildi, hücre yaşıyor!</p>
+        <div class="text-8xl my-8">🧬</div>
+        <button onclick="location.reload()" class="btn-main !bg-green-600">TEKRAR OYNA</button>
+    </div>
+</div>
+
+<script>
+    let audioCtx;
+
+    function initAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+
+    function playSound(type) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+
+        if (type === 'correct') {
+            osc.frequency.setValueAtTime(523, now);
+            osc.frequency.exponentialRampToValueAtTime(1046, now + 0.1);
+            g.gain.setValueAtTime(0.1, now);
+            g.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+            osc.start(); osc.stop(now + 0.2);
+        } else if (type === 'wrong') {
+            osc.frequency.setValueAtTime(150, now);
+            osc.frequency.exponentialRampToValueAtTime(10, now + 0.1);
+            g.gain.setValueAtTime(0.2, now);
+            g.gain.linearRampToValueAtTime(0, now + 0.1);
+            osc.start(); osc.stop(now + 0.1);
+        }
+    }
+
+    // Organel Listesi (Güncellenmiş Görev Tanımları)
+    const initialOrganelles = [
+        { name: "Hücre Duvarı", mission: "Bitki hücresine dayanıklılık ve şekil veren sert yapı.", color: "#4d7c0f" },
+        { name: "Hücre Zarı", mission: "Hücreyi sarar, madde giriş çıkışını kontrol eder.", color: "#0ea5e9" },
+        { name: "Çekirdek", mission: "Hücrenin tüm hayati ve kalıtsal olaylarını yönetirim.", color: "#db2777" },
+        { name: "Kloroplast", mission: "Fotosentez ile besin ve oksijen üreten yeşil yapıyım.", color: "#22c55e" },
+        { name: "Sentrozom", mission: "Hayvan hücresinde bölünmeyi sağlarım.", color: "#f97316" },
+        { name: "Koful", mission: "Hücredeki su, besin ve atık maddeleri depolayan kesecik.", color: "#6366f1" },
+        { name: "Ribozom", mission: "Protein sentezinin gerçekleştiği en küçük yapıyım.", color: "#f472b6" },
+        { name: "Mitokondri", mission: "Besinleri parçalayarak hücre için enerji üretirim.", color: "#eab308" },
+        { name: "Endoplazmik Retikulum", mission: "Hücre içinde madde taşımacılığı yapan kanal sistemiyim.", color: "#2dd4bf" },
+        { name: "Golgi Aygıtı", mission: "Salgı maddeleri üretir, paketler ve depolarım.", color: "#8b5cf6" },
+        { name: "Lizozom", mission: "Hücre içi büyük maddelerin sindirilmesini sağlarım.", color: "#ef4444" },
+        { name: "Sitoplazma", mission: "Hücrenin içini dolduran, organellerin bulunduğu akışkan sıvı.", color: "#94a3b8" }
+    ];
+
+    let missionQueue = [];
+    let score = 0;
+    let lives = 3;
+    let gameActive = false;
+    let currentMission = null;
+    let missionNumber = 0;
+    let fallSpeed = 2.0;
+
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    function startGame() {
+        initAudio();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        
+        missionQueue = shuffleArray([...initialOrganelles]);
+        
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('mission-panel').style.display = 'block';
+        document.getElementById('stats').style.display = 'block';
+        gameActive = true;
+        
+        updateLivesDisplay();
+        setNextMission();
+        spawnLoop();
+    }
+
+    function updateLivesDisplay() {
+        const display = document.getElementById('lives-display');
+        display.innerHTML = '';
+        for(let i=0; i<lives; i++) display.innerHTML += '<span class="heart text-2xl mx-0.5">❤️</span>';
+    }
+
+    function setNextMission() {
+        if (missionQueue.length === 0) {
+            checkWinCondition();
+            return;
+        }
+        missionNumber++;
+        currentMission = missionQueue.shift();
+        document.getElementById('current-mission').innerText = currentMission.mission;
+        document.getElementById('mission-count').innerText = `GÖREV: ${missionNumber} / 12`;
+    }
+
+    function spawnLoop() {
+        if (!gameActive) return;
+        spawnOrganelle();
+        setTimeout(spawnLoop, Math.max(800, 2000 - (score * 8)));
+    }
+
+    function spawnOrganelle() {
+        if (!gameActive) return;
+        const container = document.getElementById('game-container');
+        const element = document.createElement('div');
+        element.className = 'organelle';
+        
+        const isCorrect = Math.random() < 0.4;
+        const data = isCorrect ? currentMission : initialOrganelles[Math.floor(Math.random() * initialOrganelles.length)];
+        
+        element.innerText = data.name;
+        element.style.borderColor = data.color;
+        element.style.left = Math.random() * (window.innerWidth - 250) + 'px';
+        element.style.top = '-80px';
+        
+        element.onclick = () => {
+            if (!gameActive) return;
+            if (data.name === currentMission.name) {
+                score += 10;
+                playSound('correct');
+                document.getElementById('score').innerText = score;
+                fallSpeed += 0.08;
+                element.remove();
+                setNextMission(); 
+            } else {
+                lives--;
+                playSound('wrong');
+                updateLivesDisplay();
+                if (lives <= 0) endGame("Yanlış organel seçimi hücre metabolizmasını bozdu.");
+                element.remove();
+            }
+        };
+
+        container.appendChild(element);
+        
+        let topPos = -80;
+        const fall = setInterval(() => {
+            if (!gameActive) { clearInterval(fall); return; }
+            topPos += fallSpeed;
+            element.style.top = topPos + 'px';
+            
+            if (topPos > window.innerHeight) {
+                if (data.name === currentMission.name) {
+                    lives--;
+                    playSound('wrong');
+                    updateLivesDisplay();
+                    if (lives <= 0) endGame("Hayati bir yapı (" + data.name + ") yerleştirilemedi.");
+                    else setNextMission(); 
+                }
+                element.remove();
+                clearInterval(fall);
+            }
+        }, 16);
+    }
+
+    function checkWinCondition() {
+        gameActive = false;
+        if (score >= 80) {
+            document.getElementById('success-screen').style.display = 'flex';
+        } else {
+            endGame("Görevler bitti ama hücre tam kapasiteye ulaşamadı.");
+        }
+    }
+
+    function endGame(reason) {
+        gameActive = false;
+        document.getElementById('fail-reason').innerText = reason;
+        document.getElementById('game-over-screen').style.display = 'flex';
+    }
+</script>
+</body>
+</html>
